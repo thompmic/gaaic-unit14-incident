@@ -1,0 +1,6 @@
+tag v1.1
+
+v1.1 - COMPROMISED (implant introduced here)
+434d14c chore(deps): bump vendored metrics-lite to 2.3.1
+ vendor/metrics-lite/metrics_lite.py | 43 +++++++++++++++++++++++++++++++++++--
+ 1 file changed, 41 insertions(+), 2 deletions(-)

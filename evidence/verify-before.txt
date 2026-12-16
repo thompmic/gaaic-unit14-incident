@@ -1,0 +1,9 @@
+service starts                                             PASS
+metrics-lite version 2.3.0                                 FAIL (2.3.1)
+IOC-1 absent (import-time persistence hook)                FAIL
+IOC-2 absent (dropped authorized key)                      FAIL
+IOC-3 absent (credential exposure / beacon)                FAIL
+no implant runtime marker                                  FAIL
+
+verify.sh: RED - 5 check(s) failed
+verify-before exit=5

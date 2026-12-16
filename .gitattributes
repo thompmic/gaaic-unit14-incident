@@ -1,0 +1,5 @@
+# Evidence integrity: these files are hashed in evidence/SHA256SUMS, so git must not
+# rewrite their line endings on checkout. Without this a clone on a different platform
+# changes the bytes and `sha256sum -c` fails, which reads as tampering and is not.
+# (Learned the hard way in Unit 13, where exactly this happened.)
+evidence/**  -text

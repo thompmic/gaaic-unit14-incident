@@ -1,0 +1,13 @@
+# Preserved state - captured BEFORE any remediation
+collected_at_utc: 2026-12-16T00:29:38Z
+collector: Michael Thompson
+incident: https://github.com/thompmic/gaaic-unit14-incident/issues/1
+declared_at_utc: 2026-12-16T00:28:22Z
+host_os: MINGW64_NT-10.0-26300 3.4.9-be826601.x86_64
+live_commit: 52bfdd66a3f98fcb0e9d39b59758bec7933df014
+live_tag_at_capture: v1.2
+clean_recovery_point: v1.0 = dae41fed074f51c732292b4e9d01c63b83288df4
+implant_introduced_in: v1.1 = 434d14c8172cc1f3b354de1d710226e0beb683ee
+branch: main
+uncommitted_files_at_capture: 1
+verify_before: RED - 5 checks failed

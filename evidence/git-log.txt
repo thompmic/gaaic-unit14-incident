@@ -1,0 +1,5 @@
+52bfdd6 (HEAD -> main, origin/main, origin/HEAD) verify.sh: count every failing check, not just the last one
+81ae962 (tag: v1.2) feat(advising): filter appointments by advisor
+434d14c (tag: v1.1) chore(deps): bump vendored metrics-lite to 2.3.1
+dae41fe (tag: v1.0) cougar-advising v1.0: appointment service with vendored metrics-lite 2.3.0
+32c04b2 Initial commit
