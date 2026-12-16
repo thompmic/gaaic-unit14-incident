@@ -1,0 +1,129 @@
+# Rebuild from verified source - not a rollback.
+#
+# The implant is in the artifact, and v1.1 and v1.2 both carry it, so the previous release
+# is not a recovery point. This builds from a named source commit, runs the verification
+# BEFORE publishing anything, and attaches SLSA build provenance so the resulting artifact
+# can be told apart from the compromised one by digest rather than by version number.
+name: rebuild
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Known-good source ref to rebuild from (e.g. v1.0, or a commit sha)"
+        required: true
+        default: "v1.0"
+      version:
+        description: "Version to publish, e.g. v1.0.1-recovery"
+        required: true
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Record what is being rebuilt
+        run: |
+          echo "source_ref:    ${{ inputs.source_ref }}"
+          echo "source_commit: $(git rev-parse HEAD)"
+          echo "version:       ${{ inputs.version }}"
+          {
+            echo "source_ref=${{ inputs.source_ref }}"
+            echo "source_commit=$(git rev-parse HEAD)"
+            echo "version=${{ inputs.version }}"
+            echo "rebuilt_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "builder=${GITHUB_WORKFLOW_REF}"
+            echo "run=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          } > rebuild-identity.txt
+
+      # The gate. If the source being rebuilt is not clean, the job stops here and nothing
+      # is published - which is the difference between a rebuild and a redeploy.
+      - name: Verify the source is clean BEFORE building
+        run: |
+          bash scripts/verify.sh | tee verify-source.txt
+          if ! bash scripts/verify.sh > /dev/null 2>&1; then
+            echo "::error::verify.sh is RED at ${{ inputs.source_ref }} - this ref is not a recovery point"
+            exit 1
+          fi
+
+      - name: Confirm the dependency is the clean version
+        run: |
+          V=$(python -c "import sys,os; sys.path.insert(0, os.path.join('vendor','metrics-lite')); import metrics_lite; print(metrics_lite.__version__)")
+          echo "metrics-lite == $V"
+          [ "$V" = "2.3.0" ] || { echo "::error::expected metrics-lite 2.3.0, found $V"; exit 1; }
+          # Belt and braces: the implant's own symbols must not appear anywhere in the tree.
+          if grep -rqE '_install_hook|_beacon|beacon_url|ADVISING_API_TOKEN|ssh-rsa AAAA' app/ vendor/ ; then
+            echo "::error::implant symbols present in the source being rebuilt"
+            exit 1
+          fi
+
+      - name: Build the artifact deterministically
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          rm -rf dist && mkdir -p dist/stage/cougar-advising
+          cp -r app vendor scripts dist/stage/cougar-advising/
+          tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" --owner=0 --group=0 --numeric-owner \
+              -C dist/stage -cf - cougar-advising | gzip -n -9 > dist/cougar-advising.tar.gz
+
+      - name: Hash the rebuilt artifact
+        id: hash
+        run: |
+          SHA=$(sha256sum dist/cougar-advising.tar.gz | cut -d' ' -f1)
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "$SHA  cougar-advising.tar.gz" | tee dist/artifact-hash.txt
+          echo "### Rebuilt \`${{ inputs.version }}\` from \`${{ inputs.source_ref }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-256 \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: dist/cougar-advising.tar.gz
+
+      - name: Verify the rebuilt artifact, unpacked, from scratch
+        run: |
+          mkdir -p check && tar -xzf dist/cougar-advising.tar.gz -C check --strip-components=1
+          cd check && bash scripts/verify.sh | tee ../verify-rebuilt.txt
+
+      - name: Publish the recovery release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ inputs.version }}" \
+            dist/cougar-advising.tar.gz dist/artifact-hash.txt rebuild-identity.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "${{ inputs.version }} (rebuilt from ${{ inputs.source_ref }})" \
+            --notes "Rebuilt from source at \`${{ inputs.source_ref }}\`, not rolled back.
+
+          Artifact SHA-256: \`${{ steps.hash.outputs.sha256 }}\`
+
+          v1.1 and v1.2 both carry the metrics-lite implant, so neither is a recovery point.
+          Verification ran against the source before the build and against the unpacked
+          artifact after it.
+
+              gh attestation verify cougar-advising.tar.gz --repo $GITHUB_REPOSITORY \\
+                --signer-workflow $GITHUB_REPOSITORY/.github/workflows/rebuild.yml"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rebuild-evidence
+          path: |
+            rebuild-identity.txt
+            verify-source.txt
+            verify-rebuilt.txt
+            dist/artifact-hash.txt
