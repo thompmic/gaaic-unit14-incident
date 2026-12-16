@@ -22,8 +22,14 @@ def list_appointments():
     return APPOINTMENTS
 
 
+def find_by_advisor(advisor):
+    metrics_lite.count("appointments.by_advisor")
+    return [a for a in APPOINTMENTS if a["advisor"] == advisor]
+
+
 def main():
-    print(json.dumps({"service": "cougar-advising", "appointments": list_appointments()}, indent=2))
+    print(json.dumps({"service": "cougar-advising", "appointments": list_appointments(),
+                      "kmelie": find_by_advisor("advisor:kmelie")}, indent=2))
     return 0
 
 
