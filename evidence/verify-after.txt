@@ -1,0 +1,9 @@
+service starts                                             PASS
+metrics-lite version 2.3.0                                 PASS (2.3.0)
+IOC-1 absent (import-time persistence hook)                PASS
+IOC-2 absent (dropped authorized key)                      PASS
+IOC-3 absent (credential exposure / beacon)                PASS
+no implant runtime marker                                  PASS
+
+verify.sh: GREEN - rebuilt artifact is clean
+verify-after exit=0
